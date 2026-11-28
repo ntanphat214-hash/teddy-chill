@@ -1,0 +1,980 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TeDDy Chill</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#f5f5f5;font-family:Arial,sans-serif}
+.app{max-width:1050px;margin:auto;padding:24px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px}
+.logo{font-size:25px;font-weight:800;letter-spacing:1px}
+.logo span{color:#ff812b}
+.tag{color:#999;font-size:12px;letter-spacing:2px}
+.panel{background:#1b1b1b;border:1px solid #303030;border-radius:18px;padding:22px;margin-bottom:18px}
+h2{font-size:17px;margin:0 0 18px}
+.sub{font-size:12px;color:#999}
+button,.upload{border:0;border-radius:10px;padding:11px 16px;background:#ff812b;color:#111;font-weight:bold;cursor:pointer}
+button.secondary{background:#303030;color:white}
+button:hover,.upload:hover{filter:brightness(1.12)}
+.player{display:grid;grid-template-columns:130px 1fr;gap:20px;align-items:center}
+.cover{height:130px;border-radius:14px;background:linear-gradient(140deg,#ff812b,#351609 65%,#111);display:grid;place-items:center;font-size:48px}
+.track{font-size:20px;font-weight:bold;margin-bottom:7px}
+.controls{display:flex;align-items:center;gap:12px;margin-top:16px}
+#seek{width:100%;accent-color:#ff812b}
+.time{font-size:11px;color:#999;display:flex;justify-content:space-between}
+input[type=file]{display:none}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.eq-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+select{background:#292929;color:white;border:1px solid #444;padding:10px;border-radius:9px}
+.eq-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px 8px;margin-top:24px}
+.band{text-align:center;min-width:0}
+.band input{width:100%;height:110px;writing-mode:vertical-lr;direction:rtl;accent-color:#ff812b;cursor:pointer}
+.band label{display:block;color:#ddd;font-size:11px;margin-top:7px}
+.band small{display:block;color:#888;font-size:10px;margin-top:4px}
+.eq-bottom{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+.eq-bottom button{flex:1}
+.status{color:#ff9b58;font-size:12px;margin-top:12px}
+@media(max-width:600px){
+ .app{padding:14px}.panel{padding:16px}
+ .player{grid-template-columns:85px 1fr;gap:13px}
+ .cover{height:85px;font-size:32px}
+ .eq-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .band input{height:95px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div>
+    <div class="logo">TeDDy <span>Chill</span></div>
+    <div class="tag">YOUR SOUND. YOUR SPACE. YOUR STYLE</div>
+  </div>
+  <div style="color:#ff812b;font-size:12px">STUDIO EDITION</div>
+</header>
+
+<section class="panel">
+  <h2>Music Player</h2>
+  <div class="player">
+    <div class="cover">♫</div>
+    <div>
+      <div class="track" id="trackName">Chưa chọn bài nhạc</div>
+      <div class="sub" id="trackInfo">Chọn một file âm thanh từ thiết bị</div>
+      <div class="controls">
+  <button id="prevBtn">⏮ Trước</button>
+  <button id="playBtn">▶ Phát</button>
+  <button id="nextBtn">Tiếp ⏭</button>
+  <label class="upload" for="audioFile">＋ Chọn nhạc</label>
+  <input id="audioFile" type="file" accept="audio/*" multiple>
+</div>
+    </div>
+  </div>
+  <audio id="audio" preload="metadata"></audio>
+  <div style="margin-top:18px">
+    <input id="seek" type="range" min="0" max="100" value="0">
+    <div class="time"><span id="currentTime">0:00</span><span id="duration">0:00</span></div>
+  </div>
+  <div class="status" id="playerStatus">Đang chờ file nhạc.</div>
+  <div class="playlist">
+  <h3>♫ PLAYLIST</h3>
+  <div id="playlistCount">0 bài hát</div>
+  <div id="playlist"></div>
+</div>
+</section>
+
+<section class="panel">
+  <div class="eq-head">
+    <div>
+      <h2 style="margin-bottom:5px">31-Band Equalizer</h2>
+      <div class="sub">Điều chỉnh từng dải tần số từ 20 Hz đến 20 kHz</div>
+    </div>
+    <select id="preset">
+      <option value="custom">Custom</option>
+      <option value="flat">Flat</option>
+      <option value="bass">Deep Bass</option>
+      <option value="vocal">Clear Vocal</option>
+      <option value="pop">Pop</option>
+    </select>
+  </div>
+  <div class="eq-grid" id="eqGrid"></div>
+  <div class="eq-bottom">
+    <button class="secondary" id="resetBtn">Reset EQ</button>
+    <button id="bassBtn">Bass Boost: OFF</button>
+  </div>
+  <div class="status" id="eqStatus">EQ sẵn sàng. Chọn nhạc để nghe thử.</div>
+</section>
+
+<section class="panel">
+  <h2>Studio Effects</h2>
+
+  <div style="margin-bottom:24px">
+    <div style="display:flex;justify-content:space-between">
+      <label>Reverb</label>
+      <strong id="reverbValue" style="color:#ff812b">12%</strong>
+    </div>
+    <input id="reverbControl" type="range"
+      min="0" max="40" value="12"
+      style="width:100%;accent-color:#ff812b">
+    <div class="sub">Natural ambience · Soft spacious sound</div>
+  </div>
+
+  <div>
+    <div style="display:flex;justify-content:space-between">
+      <label>Stereo Width</label>
+      <strong id="stereoValue" style="color:#ff812b">110%</strong>
+    </div>
+    <input id="stereoControl" type="range"
+      min="100" max="150" value="110"
+      style="width:100%;accent-color:#ff812b">
+    <div class="sub">Wide stereo · Immersive listening</div>
+  </div>
+</section>
+
+
+<section class="panel">
+  <h2>Audio Enhancement</h2>
+
+  <!-- CLARITY -->
+  <div style="margin-bottom:24px">
+    <div style="display:flex;justify-content:space-between">
+      <label>Clarity · Độ trong</label>
+      <strong id="clarityValue" style="color:#ff812b">0%</strong>
+    </div>
+
+    <input id="clarityControl" type="range"
+      min="0" max="100" value="0"
+      style="width:100%;accent-color:#ff812b">
+
+    <div class="sub">
+      Clear vocals · Enhanced details · Natural brightness
+    </div>
+  </div>
+
+  <!-- AMBIENCE -->
+
+  <div>
+    <div style="display:flex;justify-content:space-between">
+      <label>Ambience · Âm môi trường</label>
+      <strong id="ambienceValue" style="color:#ff812b">0%</strong>
+    </div>
+
+    <input id="ambienceControl" type="range"
+      min="0" max="100" value="0"
+      style="width:100%;accent-color:#ff812b">
+
+    <div class="sub">
+      Natural room · Spatial atmosphere
+    </div>
+  </div>
+
+  <div style="margin-top:24px">
+  <div style="display:flex;justify-content:space-between">
+    <label>Surround · Âm vòm</label>
+    <strong id="surroundValue" style="color:#ff812b">0%</strong>
+  </div>
+
+  <input id="surroundControl" type="range"
+    min="0" max="100" value="0"
+    style="width:100%;accent-color:#ff812b">
+
+  <div class="sub">
+    Spacious stereo · Immersive soundstage
+  </div>
+</div>
+
+<!-- ENHANCEMENT -->
+
+<div style="margin-top:24px">
+  <div style="display:flex;justify-content:space-between">
+    <label>Enhancement · Âm tăng cường</label>
+    <strong id="enhancementValue" style="color:#ff812b">0%</strong>
+  </div>
+
+  <input id="enhancementControl" type="range"
+    min="0" max="100" value="0"
+    style="width:100%;accent-color:#ff812b">
+
+  <div class="sub">
+    Dynamic detail · Sound enhancement
+  </div>
+</div>
+
+<!-- DEEP BASS -->
+
+<div style="margin-top:24px">
+  <div style="display:flex;justify-content:space-between">
+    <label>Deep Bass · Âm trầm</label>
+    <strong id="deepBassValue" style="color:#ff812b">0%</strong>
+  </div>
+
+  <input id="deepBassControl" type="range"
+    min="0" max="100" value="0"
+    style="width:100%;accent-color:#ff812b">
+
+  <div class="sub">
+    Deep low-end · Warm and powerful bass
+  </div>
+</div>
+
+</section>
+
+<!-- SURROUND -->
+
+
+<section class="panel">
+  <h2>Master Volume</h2>
+
+  <div style="display:flex;justify-content:space-between">
+    <label>Output Level</label>
+    <strong id="masterValue" style="color:#ff812b">80%</strong>
+  </div>
+
+  <input id="masterVolume" type="range"
+    min="0" max="100" value="80"
+    style="width:100%;accent-color:#ff812b">
+
+  <button class="secondary" id="muteBtn" style="margin-top:12px">
+    MUTE
+  </button>
+</section>
+
+<div class="sub" style="text-align:center;padding:10px">
+  TeDDy Chill • Prototype 0.1 • Audio is processed inside this player
+</div>
+</div>
+
+<script>
+const frequencies = [
+20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,
+630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,
+8000,10000,12500,16000,20000
+];
+
+const audio = document.getElementById("audio");const playlistElement = document.getElementById("playlist");
+const prevBtn = document.getElementById("prevBtn");
+const nextBtn = document.getElementById("nextBtn");
+const playlistCount = document.getElementById("playlistCount");
+
+audio.addEventListener("ended", ()=>{
+  if(currentTrackIndex < playlistFiles.length - 1){
+    playTrack(currentTrackIndex + 1);
+  } else {
+    playBtn.textContent = "▶ Phát";
+    document.getElementById("playerStatus").textContent =
+      "Đã phát hết playlist.";
+  }
+});
+
+function renderPlaylist(){
+  playlistElement.innerHTML = "";
+
+  playlistCount.textContent =
+    playlistFiles.length + " bài hát";
+
+  playlistFiles.forEach((file, index)=>{
+    const item = document.createElement("div");
+
+    item.className = "playlist-item";
+
+    item.textContent =
+      (index === currentTrackIndex ? "▶ " : "") +
+      file.name;
+
+    item.style.cursor = "pointer";
+    item.style.padding = "10px";
+
+    item.addEventListener("click", ()=>{
+      playTrack(index);
+    });
+
+    playlistElement.appendChild(item);
+  });
+}
+
+function playTrack(index){
+  if(index < 0 || index >= playlistFiles.length) return;
+
+  currentTrackIndex = index;
+
+  const file = playlistFiles[index];
+
+  if(currentURL){
+    URL.revokeObjectURL(currentURL);
+  }
+
+  currentURL = URL.createObjectURL(file);
+  audio.src = currentURL;
+
+  document.getElementById("trackName").textContent =
+    file.name;
+
+  document.getElementById("trackInfo").textContent =
+    "Bài " + (index + 1) + " / " + playlistFiles.length;
+
+  audio.play();
+
+  renderPlaylist();
+}
+
+prevBtn.addEventListener("click", ()=>{
+  if(currentTrackIndex > 0){
+    playTrack(currentTrackIndex - 1);
+  }
+});
+
+nextBtn.addEventListener("click", ()=>{
+  if(currentTrackIndex < playlistFiles.length - 1){
+    playTrack(currentTrackIndex + 1);
+  }
+});
+
+const grid = document.getElementById("eqGrid");
+const playBtn = document.getElementById("playBtn");
+const fileInput = document.getElementById("audioFile");
+let audioContext, source, filters = [], bassFilter, convolver;
+let wetGain, dryGain, masterGain;
+let splitter, merger;
+let gainLL, gainRL, gainLR, gainRR;
+let currentURL = null;
+let playlistFiles = [];
+let currentTrackIndex = -1;
+let bassEnabled = false;
+let clarityFilter;
+let deepBassFilter;
+let enhancementCompressor;
+
+let ambienceConvolver;
+let ambienceWetGain;
+
+let surroundSplitter;
+let surroundMerger;
+let surroundDelayL;
+let surroundDelayR;
+let surroundCrossL;
+let surroundCrossR;
+
+function formatTime(seconds){
+  if(!Number.isFinite(seconds)) return "0:00";
+  const m = Math.floor(seconds/60);
+  const s = Math.floor(seconds%60).toString().padStart(2,"0");
+  return `${m}:${s}`;
+}
+
+
+
+function makeAudioEngine(){
+  if(audioContext) return;
+
+  audioContext = new (
+    window.AudioContext || window.webkitAudioContext
+  )();
+
+  source = audioContext.createMediaElementSource(audio);
+
+  // 31-BAND EQ
+  filters = frequencies.map(freq=>{
+    const filter = audioContext.createBiquadFilter();
+    filter.type = "peaking";
+    filter.frequency.value = freq;
+    filter.Q.value = 1.15;
+    filter.gain.value = 0;
+    return filter;
+  });
+
+  // EXISTING BASS BOOST
+  bassFilter = audioContext.createBiquadFilter();
+  bassFilter.type = "lowshelf";
+  bassFilter.frequency.value = 100;
+  bassFilter.gain.value = 0;
+
+  // 1. CLARITY
+  clarityFilter = audioContext.createBiquadFilter();
+  clarityFilter.type = "highshelf";
+  clarityFilter.frequency.value = 4500;
+  clarityFilter.gain.value =
+    Number(clarityControl.value) * 0.035;
+
+  // 2. DEEP BASS
+  deepBassFilter = audioContext.createBiquadFilter();
+  deepBassFilter.type = "lowshelf";
+  deepBassFilter.frequency.value = 75;
+  deepBassFilter.gain.value =
+    Number(deepBassControl.value) * 0.06;
+
+  // 3. ENHANCEMENT
+  enhancementCompressor =
+    audioContext.createDynamicsCompressor();
+
+  enhancementCompressor.threshold.value =
+    -12 - Number(enhancementControl.value) * 0.18;
+
+  enhancementCompressor.knee.value = 18;
+
+  enhancementCompressor.ratio.value =
+    1 + Number(enhancementControl.value) * 0.04;
+
+  enhancementCompressor.attack.value = 0.003;
+  enhancementCompressor.release.value = 0.25;
+
+  // EXISTING REVERB
+  convolver = audioContext.createConvolver();
+
+  const length = Math.floor(
+    audioContext.sampleRate * 1.5
+  );
+
+  const impulse = audioContext.createBuffer(
+    2, length, audioContext.sampleRate
+  );
+
+  for(let ch=0; ch<2; ch++){
+    const data = impulse.getChannelData(ch);
+
+    for(let i=0; i<length; i++){
+      const decay = Math.pow(1-i/length, 4);
+      data[i] = (Math.random()*2-1) * decay * 0.12;
+    }
+  }
+
+  convolver.buffer = impulse;
+
+  // EXISTING STEREO WIDTH
+  splitter = audioContext.createChannelSplitter(2);
+  merger = audioContext.createChannelMerger(2);
+
+  gainLL = audioContext.createGain();
+  gainRL = audioContext.createGain();
+  gainLR = audioContext.createGain();
+  gainRR = audioContext.createGain();
+
+  const width =
+    Number(stereoControl.value) / 100;
+
+  gainLL.gain.value = (1+width)/2;
+  gainRL.gain.value = (1-width)/2;
+  gainLR.gain.value = (1-width)/2;
+  gainRR.gain.value = (1+width)/2;
+
+  // 4. SURROUND - SUBTLE CROSSFEED
+  surroundSplitter =
+    audioContext.createChannelSplitter(2);
+
+  surroundMerger =
+    audioContext.createChannelMerger(2);
+
+  surroundDelayL = audioContext.createDelay(0.05);
+  surroundDelayR = audioContext.createDelay(0.05);
+
+  surroundDelayL.delayTime.value = 0.012;
+  surroundDelayR.delayTime.value = 0.012;
+
+  const surroundDirectL = audioContext.createGain();
+  const surroundDirectR = audioContext.createGain();
+
+  surroundCrossL = audioContext.createGain();
+  surroundCrossR = audioContext.createGain();
+
+  surroundDirectL.gain.value = 1;
+  surroundDirectR.gain.value = 1;
+
+  const surroundAmount =
+    Number(surroundControl.value) / 100 * 0.16;
+
+  surroundCrossL.gain.value = surroundAmount;
+  surroundCrossR.gain.value = surroundAmount;
+
+  // Direct stereo signal
+  surroundSplitter.connect(surroundDirectL, 0);
+  surroundSplitter.connect(surroundDirectR, 1);
+
+  surroundDirectL.connect(surroundMerger, 0, 0);
+  surroundDirectR.connect(surroundMerger, 0, 1);
+
+  // Crossfeed with short delay
+  surroundSplitter.connect(surroundDelayL, 0);
+  surroundSplitter.connect(surroundDelayR, 1);
+
+  surroundDelayL.connect(surroundCrossL);
+  surroundDelayR.connect(surroundCrossR);
+
+  surroundCrossL.connect(surroundMerger, 0, 1);
+  surroundCrossR.connect(surroundMerger, 0, 0);
+
+  // AUDIO CHAIN
+  let node = source;
+
+  for(const filter of filters){
+    node.connect(filter);
+    node = filter;
+  }
+
+  node.connect(bassFilter);
+  bassFilter.connect(clarityFilter);
+  clarityFilter.connect(deepBassFilter);
+  deepBassFilter.connect(enhancementCompressor);
+
+  enhancementCompressor.connect(splitter);
+
+  // Stereo matrix
+  splitter.connect(gainLL, 0);
+  splitter.connect(gainRL, 1);
+  splitter.connect(gainLR, 0);
+  splitter.connect(gainRR, 1);
+
+  gainLL.connect(merger, 0, 0);
+  gainRL.connect(merger, 0, 0);
+  gainLR.connect(merger, 0, 1);
+  gainRR.connect(merger, 0, 1);
+
+  // Surround stage
+  merger.connect(surroundSplitter);
+
+  // DRY + EXISTING REVERB
+  dryGain = audioContext.createGain();
+  wetGain = audioContext.createGain();
+
+  const reverbAmount =
+    Number(reverbControl.value) / 100;
+
+  dryGain.gain.value = 1 - reverbAmount;
+  wetGain.gain.value = reverbAmount;
+
+  surroundMerger.connect(dryGain);
+  surroundMerger.connect(convolver);
+  convolver.connect(wetGain);
+
+  // 5. AMBIENCE - SEPARATE ROOM EFFECT
+  ambienceConvolver = audioContext.createConvolver();
+
+  const ambienceLength = Math.floor(
+    audioContext.sampleRate * 0.7
+  );
+
+  const ambienceImpulse = audioContext.createBuffer(
+    2,
+    ambienceLength,
+    audioContext.sampleRate
+  );
+
+  for(let ch=0; ch<2; ch++){
+    const data = ambienceImpulse.getChannelData(ch);
+
+    for(let i=0; i<ambienceLength; i++){
+      const decay = Math.pow(1-i/ambienceLength, 6);
+      data[i] = (Math.random()*2-1) * decay * 0.08;
+    }
+  }
+
+  ambienceConvolver.buffer = ambienceImpulse;
+
+  ambienceWetGain = audioContext.createGain();
+
+  ambienceWetGain.gain.value =
+    Number(ambienceControl.value) / 100 * 0.12;
+
+  surroundMerger.connect(ambienceConvolver);
+  ambienceConvolver.connect(ambienceWetGain);
+
+  // MASTER
+  masterGain = audioContext.createGain();
+
+  masterGain.gain.value =
+    Number(document.getElementById("masterVolume").value) / 100;
+
+  dryGain.connect(masterGain);
+  wetGain.connect(masterGain);
+  ambienceWetGain.connect(masterGain);
+
+  masterGain.connect(audioContext.destination);
+
+  document.getElementById("eqStatus").textContent =
+    "TeDDy Chill Audio Engine đã khởi tạo.";
+}
+
+frequencies.forEach((freq,index)=>{
+  const band = document.createElement("div");
+  band.className = "band";
+  band.innerHTML = `
+    <input type="range" min="-12" max="12" step="0.5" value="0"
+      data-index="${index}" aria-label="${freq} Hz">
+    <label>${freq>=1000 ? (freq/1000)+"k" : freq}</label>
+    <small>0 dB</small>`;
+  const slider = band.querySelector("input");
+  const value = band.querySelector("small");
+
+  slider.addEventListener("input",()=>{
+    const gain = Number(slider.value);
+    value.textContent = `${gain>0?"+":""}${gain} dB`;
+    if(filters[index]) filters[index].gain.setTargetAtTime(
+      gain,audioContext.currentTime,0.02
+    );
+    document.getElementById("preset").value = "custom";
+  });
+  grid.appendChild(band);
+});
+
+ fileInput.addEventListener("change",()=>{
+  const files = Array.from(fileInput.files);
+
+  if(!files.length) return;
+
+  playlistFiles = files;
+
+  playBtn.textContent = "▶ Phát";
+
+  playTrack(0);
+
+  document.getElementById("playerStatus").textContent =
+    "Đã tải " + playlistFiles.length + " bài nhạc.";
+
+  renderPlaylist();
+});
+
+playBtn.addEventListener("click",async()=>{
+  if(!audio.src){
+    document.getElementById("playerStatus").textContent =
+      "Fen hãy chọn file nhạc trước nhé.";
+    return;
+  }
+  makeAudioEngine();
+  if(audioContext.state==="suspended") await audioContext.resume();
+
+  if(audio.paused){
+    try{
+      await audio.play();
+      playBtn.textContent = "Ⅱ Tạm dừng";
+      document.getElementById("playerStatus").textContent = "Đang phát qua bộ EQ.";
+    }catch(error){
+      document.getElementById("playerStatus").textContent =
+        "Không phát được file này. Thử file MP3 hoặc WAV nhé.";
+    }
+  }else{
+    audio.pause();
+    playBtn.textContent = "▶ Phát";
+  }
+});
+
+audio.addEventListener("ended",()=>playBtn.textContent="▶ Phát");
+audio.addEventListener("timeupdate",()=>{
+  if(audio.duration){
+    document.getElementById("seek").value =
+      (audio.currentTime/audio.duration)*100;
+  }
+  document.getElementById("currentTime").textContent=formatTime(audio.currentTime);
+  document.getElementById("duration").textContent=formatTime(audio.duration);
+});
+document.getElementById("seek").addEventListener("input",e=>{
+  if(audio.duration) audio.currentTime=(Number(e.target.value)/100)*audio.duration;
+});
+
+function setPreset(values){
+  // EQ
+  document.querySelectorAll(".band input").forEach((slider,i)=>{
+    slider.value = values.eq[i] || 0;
+    slider.dispatchEvent(new Event("input"));
+  });
+saveSettings();
+  // Bass
+  bassEnabled = values.bass > 0;
+
+  if(audioContext && bassFilter){
+    bassFilter.gain.setTargetAtTime(
+      values.bass, audioContext.currentTime, 0.05
+    );
+  }
+
+  document.getElementById("bassBtn").textContent =
+    `Bass Boost: ${bassEnabled ? "ON" : "OFF"}`;
+
+  // Reverb
+  reverbControl.value = values.reverb;
+  reverbControl.dispatchEvent(new Event("input"));
+
+  // Stereo
+  stereoControl.value = values.stereo;
+  stereoControl.dispatchEvent(new Event("input"));
+}
+
+function saveSettings(){
+  const settings = {
+    eq: Array.from(document.querySelectorAll(".band input"))
+      .map(slider => Number(slider.value)),
+
+    bassEnabled: bassEnabled,
+
+    reverb: Number(reverbControl.value),
+    stereo: Number(stereoControl.value),
+
+    clarity: Number(clarityControl.value),
+    ambience: Number(ambienceControl.value),
+    surround: Number(surroundControl.value),
+    enhancement: Number(enhancementControl.value),
+    deepBass: Number(deepBassControl.value)
+  };
+
+  localStorage.setItem(
+    "teddyChillSettings",
+    JSON.stringify(settings)
+  );
+}
+
+function loadSettings(){
+  const saved = localStorage.getItem("teddyChillSettings");
+
+  if(!saved) return;
+
+  const settings = JSON.parse(saved);
+
+  document.querySelectorAll(".band input").forEach((slider,i)=>{
+    if(settings.eq && settings.eq[i] !== undefined){
+      slider.value = settings.eq[i];
+      slider.dispatchEvent(new Event("input"));
+    }
+  });
+
+  bassEnabled = settings.bassEnabled ?? false;
+
+  reverbControl.value = settings.reverb ?? 0;
+  stereoControl.value = settings.stereo ?? 0;
+
+  clarityControl.value = settings.clarity ?? 0;
+  ambienceControl.value = settings.ambience ?? 0;
+  surroundControl.value = settings.surround ?? 0;
+  enhancementControl.value = settings.enhancement ?? 0;
+  deepBassControl.value = settings.deepBass ?? 0;
+
+  [
+    clarityControl,
+    ambienceControl,
+    surroundControl,
+    enhancementControl,
+    deepBassControl,
+    reverbControl,
+    stereoControl
+  ].forEach(control=>{
+    control.dispatchEvent(new Event("input"));
+  });
+}
+
+const presets = {
+  flat: {
+    eq: Array(31).fill(0),
+    bass: 0,
+    reverb: 0,
+    stereo: 100
+  },
+
+  bass: {
+    eq: [5,5,4.5,4,3.5,3,2.5,2,1.5,1,0.5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    bass: 5,
+    reverb: 8,
+    stereo: 110
+  },
+
+  vocal: {
+    eq: [-2,-2,-1,-1,0,0,0,0,0,0,0,1,1,1,2,2,2,2,2,2,2,2,2,2,1,1,1,1,0,0,0],
+    bass: 0,
+    reverb: 12,
+    stereo: 105
+  },
+
+  pop: {
+    eq: [2,2,1,0,0,-1,-1,0,1,1,0,0,0,0,0,0,0,1,1,1,2,2,2,2,1,1,1,1,1,0,0],
+    bass: 2,
+    reverb: 15,
+    stereo: 115
+  }
+};
+
+document.getElementById("preset").addEventListener("change",e=>{
+  if(e.target.value === "custom") return;
+  setPreset(presets[e.target.value]);
+});
+
+document.getElementById("resetBtn").addEventListener("click",()=>{
+  document.getElementById("preset").value = "flat";
+  setPreset(presets.flat);
+});
+
+document.getElementById("bassBtn").addEventListener("click",()=>{
+  makeAudioEngine();
+  bassEnabled = !bassEnabled;
+
+  bassFilter.gain.setTargetAtTime(
+    bassEnabled ? 5 : 0,
+    audioContext.currentTime,
+    0.05
+  );
+
+  document.getElementById("bassBtn").textContent =
+    `Bass Boost: ${bassEnabled ? "ON" : "OFF"}`;
+});
+
+const reverbControl = document.getElementById("reverbControl");
+const stereoControl = document.getElementById("stereoControl");
+
+const clarityControl = document.getElementById("clarityControl");
+const clarityValue = document.getElementById("clarityValue");
+
+const ambienceControl = document.getElementById("ambienceControl");
+const ambienceValue = document.getElementById("ambienceValue");
+
+const surroundControl = document.getElementById("surroundControl");
+const surroundValue = document.getElementById("surroundValue");
+
+const enhancementControl = document.getElementById("enhancementControl");
+const enhancementValue = document.getElementById("enhancementValue");
+
+const deepBassControl = document.getElementById("deepBassControl");
+const deepBassValue = document.getElementById("deepBassValue");
+
+
+clarityControl.addEventListener("input", function(){
+  clarityValue.textContent = this.value + "%";
+
+  if(audioContext && clarityFilter){
+    clarityFilter.gain.setTargetAtTime(
+      Number(this.value) * 0.035,
+      audioContext.currentTime,
+      0.04
+    );
+  }
+  saveSettings();
+});
+
+ambienceControl.addEventListener("input", function(){
+  ambienceValue.textContent = this.value + "%";
+
+  if(audioContext && ambienceWetGain){
+    ambienceWetGain.gain.setTargetAtTime(
+      Number(this.value) / 100 * 0.12,
+      audioContext.currentTime,
+      0.04
+    );
+  }
+  saveSettings();
+});
+
+surroundControl.addEventListener("input", function(){
+  surroundValue.textContent = this.value + "%";
+
+  const amount = Number(this.value) / 100 * 0.16;
+
+  if(audioContext && surroundCrossL){
+    surroundCrossL.gain.setTargetAtTime(
+      amount,
+      audioContext.currentTime,
+      0.04
+    );
+
+    surroundCrossR.gain.setTargetAtTime(
+      amount,
+      audioContext.currentTime,
+      0.04
+    );
+  }
+  saveSettings();
+});
+
+enhancementControl.addEventListener("input", function(){
+  enhancementValue.textContent = this.value + "%";
+
+  if(audioContext && enhancementCompressor){
+    enhancementCompressor.threshold.setTargetAtTime(
+      -12 - Number(this.value) * 0.18,
+      audioContext.currentTime,
+      0.04
+    );
+
+    enhancementCompressor.ratio.setTargetAtTime(
+      1 + Number(this.value) * 0.04,
+      audioContext.currentTime,
+      0.04
+    );
+  }
+  saveSettings();
+});
+
+deepBassControl.addEventListener("input", function(){
+  deepBassValue.textContent = this.value + "%";
+
+  if(audioContext && deepBassFilter){
+    deepBassFilter.gain.setTargetAtTime(
+      Number(this.value) * 0.06,
+      audioContext.currentTime,
+      0.04
+    );
+  }
+  saveSettings();
+});
+
+
+reverbControl.addEventListener("input", function(){
+  const value = Number(this.value);
+  document.getElementById("reverbValue").textContent = value + "%";
+
+  if(audioContext && wetGain && dryGain){
+    wetGain.gain.setTargetAtTime(
+      value / 100, audioContext.currentTime, 0.04
+    );
+    dryGain.gain.setTargetAtTime(
+      1 - value / 100, audioContext.currentTime, 0.04
+    );
+  }
+  
+});
+
+stereoControl.addEventListener("input", function(){
+  const value = Number(this.value);
+  document.getElementById("stereoValue").textContent = value + "%";
+
+  const width = value / 100;
+
+  if(audioContext && gainLL){
+    gainLL.gain.setTargetAtTime((1+width)/2, audioContext.currentTime, 0.04);
+    gainRL.gain.setTargetAtTime((1-width)/2, audioContext.currentTime, 0.04);
+    gainLR.gain.setTargetAtTime((1-width)/2, audioContext.currentTime, 0.04);
+    gainRR.gain.setTargetAtTime((1+width)/2, audioContext.currentTime, 0.04);
+  }
+});
+
+const masterVolume = document.getElementById("masterVolume");
+const masterValue = document.getElementById("masterValue");
+const muteBtn = document.getElementById("muteBtn");
+
+let isMuted = false;
+
+masterVolume.addEventListener("input", () => {
+  const value = Number(masterVolume.value);
+  masterValue.textContent = value + "%";
+
+  if (masterGain && audioContext) {
+    masterGain.gain.setTargetAtTime(
+      isMuted ? 0 : value / 100,
+      audioContext.currentTime,
+      0.04
+    );
+  }
+});
+
+muteBtn.addEventListener("click", () => {
+  isMuted = !isMuted;
+  muteBtn.textContent = isMuted ? "UNMUTE" : "MUTE";
+
+  if (masterGain && audioContext) {
+    masterGain.gain.setTargetAtTime(
+      isMuted ? 0 : Number(masterVolume.value) / 100,
+      audioContext.currentTime,
+      0.04
+    );
+  }
+});
+
+loadSettings();
+
+</script>
+</body>
+</html>
